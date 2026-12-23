@@ -122,6 +122,10 @@ async function readJson(response) {
 
 const nowSeconds = () => Date.now() / 1000;
 
+// `fetch` alone waits up to 5 minutes for a silent server: every sign-in
+// request gives up after this deadline.
+const REQUEST_TIMEOUT_MS = 15_000;
+
 /** Ford token response -> stored session fields (absolute expiry dates). */
 function toFordSession(body) {
   return {
@@ -139,6 +143,7 @@ async function fetchFordToken(fetchImpl, region, path, payload) {
     method: 'POST',
     headers: { ...JSON_HEADERS, 'Application-Id': region.appId },
     body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
   const body = await readJson(response);
   // Decided by the presence of the token, not the status: Ford sometimes
@@ -173,6 +178,7 @@ export async function exchangeCode({ fetch: fetchImpl, region, code, verifier })
       code,
       code_verifier: verifier,
     }).toString(),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
   const body = await readJson(response);
   if (!body?.access_token) {
@@ -206,6 +212,7 @@ export async function fetchAutonomicToken({ fetch: fetchImpl, session }) {
       grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
       subject_token_type: 'urn:ietf:params:oauth:token-type:jwt',
     }).toString(),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
   const body = await readJson(response);
   if (body?.access_token) {

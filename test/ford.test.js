@@ -6,7 +6,9 @@ import {
   buildAuthorizeUrl,
   createPkce,
   exchangeCode,
+  fetchAutonomicToken,
   parseAuthorizationCode,
+  refreshFordSession,
 } from '../src/ford/auth.js';
 import { FordClient, commandOutcome, parseGarage } from '../src/ford/client.js';
 import { REGIONS, getRegion } from '../src/ford/regions.js';
@@ -94,6 +96,20 @@ test('exchangeCode chains the B2C and Ford token endpoints', async () => {
   assert.equal(ford.calls[0].headers['User-Agent'], 'okhttp/4.12.0');
   assert.deepEqual(JSON.parse(ford.calls[1].body), { idpToken: 'b2c-token' });
   assert.equal(ford.calls[1].headers['Application-Id'], REGIONS.fra.appId);
+});
+
+test('every sign-in request carries a deadline, so a silent server cannot block the integration', async () => {
+  const ford = createFakeFord();
+  const session = await exchangeCode({
+    fetch: ford.fetch,
+    region: REGIONS.fra,
+    code: 'good',
+    verifier: 'v',
+  });
+  await refreshFordSession({ fetch: ford.fetch, region: REGIONS.fra, session });
+  await fetchAutonomicToken({ fetch: ford.fetch, session });
+  assert.equal(ford.calls.length, 4);
+  for (const call of ford.calls) assert.ok(call.signal instanceof AbortSignal, call.url);
 });
 
 test('exchangeCode reports the reason Ford gives', async () => {
