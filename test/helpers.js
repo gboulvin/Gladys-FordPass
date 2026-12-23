@@ -85,7 +85,7 @@ const jsonResponse = (status, body) =>
 /**
  * A fake Ford backend. `ford.telemetry[vin]` is what the telemetry endpoint
  * serves; `ford.commandStates` the `toState` a sent command reaches;
- * `ford.calls` records every request ({ method, url, headers, body }).
+ * `ford.calls` records every request ({ method, url, headers, body, signal }).
  */
 export function createFakeFord() {
   const ford = {
@@ -105,7 +105,7 @@ export function createFakeFord() {
   ford.fetch = async (url, init = {}) => {
     const method = init.method ?? 'GET';
     const body = init.body;
-    ford.calls.push({ method, url, headers: init.headers ?? {}, body });
+    ford.calls.push({ method, url, headers: init.headers ?? {}, body, signal: init.signal });
     const auth = init.headers?.Authorization;
 
     if (url.endsWith('/oauth2/v2.0/token')) {
